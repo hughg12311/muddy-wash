@@ -2,10 +2,16 @@
 
 A zero-friction, hover-and-touch 3D car & dinosaur wash game built for toddlers (almost-3-year-olds) on laptops and tablets.
 
-## Features (v1.0 — 1-Step Pure Scrub)
+## Features
 
-- **Zero-Friction Scrubbing**: Move the mouse/trackpad or drag a finger across the muddy 3D toy with a chunky soapy 3D sponge — no clicking or holding required, forgiving swept-path hitboxes, no fail states, and no timers.
-- **7 Procedural 3D Toys (Zero External Assets)**:
+- **Zero-Friction Interactive Washing**: Move the mouse/trackpad or drag a finger to wash ~84–88 fine, detailed mud splatters off each toy—no clicking or holding required, forgiving swept-path hitboxes, no fail states, and no timers.
+- **3 Interactive 3D Wash Tools + Shower & Extras** (right rail):
+  - **Soapy Sponge**: Lathers fine mud into puffy white 3D soap foam on the first pass and wipes foam clean on the next pass (so toddlers never get stuck).
+  - **Water Hose Nozzle**: Sprays sparkling blue water splashes that blast away soap foam and mud with a whooshing spray sound.
+  - **Spinny Car-Wash Brush**: Rapidly whirls away mud and foam with extra soap bubbles.
+  - **Raincloud Shower**: Summons a drifting 3D raincloud that rains shimmering droplets across the toy, rinsing away foam and mud (pulses invitingly when the toy is soapy).
+  - **Bubble Party & Tap-to-Roar/Honk**: Tap the Bubble button (or smash `Space` on a laptop) to launch a wave of 3D soap bubbles, or click/tap directly on any dinosaur or truck to make it jump and roar/honk!
+- **8 Procedural 3D Toys (Zero External Assets)**:
   - **Brontosaurus** — mint-green body, cream belly, purple back bumps, wagging tail, and friendly cartoon roar.
   - **T-Rex** — sunny-orange chunky T-Rex with big smiling chomping jaw, tiny arms, and stomping walk.
   - **Stegosaurus** — sky-blue arched body with sunny-yellow diamond back plates and spiky thagomizer tail.
@@ -13,6 +19,7 @@ A zero-friction, hover-and-touch 3D car & dinosaur wash game built for toddlers 
   - **Monster Truck** — coral-red pickup body, giant treaded tires, coil-spring suspension jumps, and dual-tone truck horn.
   - **Garbage Truck** — bright green compactor, yellow cab, flashing amber beacon, articulated rear bin-lifter, and double-beep horn.
   - **Digger / Excavator** — golden-yellow cab on caterpillar tracks with an articulated boom, stick, and scooping bucket.
+  - **Tractor** — classic farm tractor with huge treaded rear wheels, smaller front wheels, exhaust smokestack, and playful wheelie celebration.
 - **Live Color Selectors**:
   - **Toy Paint Swatches** (left rail): Tap any glossy paint circle to repaint the active dinosaur or truck live (and update its thumbnail in the bottom dock).
   - **Mud / Mess Color Swatches** (top-left splats): Switch live between classic brown mud, green slime, purple paint, blue paint, and pink paint—matching splash droplets included.

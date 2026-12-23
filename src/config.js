@@ -1,21 +1,25 @@
 export const CONFIG = {
   TIMINGS: {
     ENTERING_S: 0.68,
-    FINISHING_S: 0.36,
+    FINISHING_S: 0.38,
     CELEBRATING_S: 2.35,
     EXITING_S: 0.68,
+    RAINCLOUD_S: 2.1,
+    FOAM_RINSE_COOLDOWN_S: 0.28,
+    POKE_BOUNCE_S: 0.42,
   },
   SCRUB: {
-    AUTO_FINISH_REMAINING_RATIO: 0.18,
+    AUTO_FINISH_REMAINING_RATIO: 0.12,
     EARLY_SCRUB_ENTER_PROGRESS: 0.62,
-    BRUSH_RATIO: 0.085,
-    BRUSH_MIN_PX: 44,
-    BRUSH_MAX_PX: 92,
+    BRUSH_RATIO: 0.056,
+    BRUSH_MIN_PX: 30,
+    BRUSH_MAX_PX: 58,
     TOUCH_BONUS_MULTIPLIER: 1.18,
     TOUCH_SPONGE_OFFSET_Y_PX: -42,
-    DEFAULT_INPUT_MODE: 'hover', // 'hover' | 'drag' (Phase C hook)
-    DEFAULT_WASH_MODE: 'oneStep', // 'oneStep' | 'twoStep' (Phase B hook)
-    DEFAULT_MESS_TYPE: 'mud', // 'mud' (Phase C hook: 'leaves' | 'snow' | 'paint')
+    DEFAULT_INPUT_MODE: 'hover', // 'hover' | 'drag'
+    DEFAULT_WASH_TOOL: 'sponge', // 'sponge' | 'hose' | 'brush'
+    DEFAULT_WASH_MODE: 'foam', // 'foam' | 'oneStep'
+    DEFAULT_MESS_TYPE: 'mud',
   },
   RENDER: {
     MAX_PIXEL_RATIO: 1.5,
@@ -23,13 +27,13 @@ export const CONFIG = {
     ENTER_OFFSET_X: -12.5,
     EXIT_OFFSET_X: 12.5,
     MAX_DT: 0.05,
-    FRAME_MARGIN: 1.18,
+    FRAME_MARGIN: 1.16,
   },
   PARTICLES: {
-    MAX_BUBBLES: 72,
-    MAX_DROPLETS: 56,
+    MAX_BUBBLES: 96,
+    MAX_DROPLETS: 96,
     MAX_CONFETTI: 96,
-    MAX_SPARKLES: 28,
+    MAX_SPARKLES: 32,
   },
   AUDIO: {
     MAX_POP_VOICES: 8,
@@ -62,7 +66,6 @@ export const GAME_STATES = {
   ENTERING: 'ENTERING',
   DIRTY: 'DIRTY',
   FINISHING: 'FINISHING',
-  // Phase B hook: SOAPY -> RINSING can slot directly before CELEBRATING
   CELEBRATING: 'CELEBRATING',
   EXITING: 'EXITING',
 };

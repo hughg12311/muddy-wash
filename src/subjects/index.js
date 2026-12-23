@@ -6,6 +6,7 @@ import { createTriceratops } from './triceratops.js';
 import { createMonsterTruck } from './monsterTruck.js';
 import { createGarbageTruck } from './garbageTruck.js';
 import { createDigger } from './digger.js';
+import { createTractor } from './tractor.js';
 
 export function deriveAccentColor(hex, lightnessDelta = -0.14) {
   const c = new THREE.Color(hex);
@@ -99,6 +100,7 @@ const SUBJECT_FACTORIES = [
   { id: 'monsterTruck', label: 'Monster Truck', create: createMonsterTruck },
   { id: 'garbageTruck', label: 'Garbage Truck', create: createGarbageTruck },
   { id: 'digger', label: 'Digger', create: createDigger },
+  { id: 'tractor', label: 'Tractor', create: createTractor },
 ];
 
 export function createSubjectRegistry() {

@@ -4,7 +4,6 @@ import { CONFIG } from '../config.js';
 const MUD_SHADE_DELTAS = [0, -0.06, 0.05, -0.03];
 const DEFAULT_MUD_COLOR = '#6e4425';
 
-// Deterministic tiny PRNG so mud variation looks rich and repeatable
 function mulberry32(seed) {
   let a = seed >>> 0;
   return () => {
@@ -40,6 +39,7 @@ export function createMudSystem(scene) {
   scene.add(flingGroup);
 
   const blobGeo = new THREE.IcosahedronGeometry(1, 1);
+  const foamGeo = new THREE.SphereGeometry(1, 10, 8);
   const mudMaterials = MUD_SHADE_DELTAS.map(
     () =>
       new THREE.MeshStandardMaterial({
@@ -49,6 +49,11 @@ export function createMudSystem(scene) {
         flatShading: true,
       })
   );
+  const foamMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.28,
+    metalness: 0.02,
+  });
 
   let currentMudColor = DEFAULT_MUD_COLOR;
 
@@ -68,17 +73,12 @@ export function createMudSystem(scene) {
   }
 
   applyMudPalette(DEFAULT_MUD_COLOR);
-  // Phase B hook: soft white foam material for future 2-step car wash mode
-  const foamMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.35,
-    metalness: 0.02,
-  });
 
   const activeBlobs = [];
   const flyingBlobs = [];
   let totalBlobs = 0;
   let remainingBlobs = 0;
+  let foamyBlobs = 0;
   let washMode = CONFIG.SCRUB.DEFAULT_WASH_MODE;
   let messType = CONFIG.SCRUB.DEFAULT_MESS_TYPE;
 
@@ -86,33 +86,36 @@ export function createMudSystem(scene) {
   const tmpEdge = new THREE.Vector3();
   const tmpRight = new THREE.Vector3();
   const tmpNormal = new THREE.Vector3();
+  const tmpTangent1 = new THREE.Vector3();
+  const tmpTangent2 = new THREE.Vector3();
   const tmpUp = new THREE.Vector3(0, 1, 0);
+  const tmpAxis = new THREE.Vector3(1, 0, 0);
   const tmpQuat = new THREE.Quaternion();
 
-  function buildClumpMesh(rng, radius, mat) {
+  function buildFineClumpMesh(rng, radius, mat) {
     const clump = new THREE.Group();
     clump.userData.isMudClump = true;
 
-    // Primary flattened lumpy splat
+    // Fine, flat organic mud splatter so the colorful toy stays clearly recognizable underneath
     const main = new THREE.Mesh(blobGeo, mat);
     main.scale.set(
-      radius * (0.95 + rng() * 0.25),
-      radius * (0.45 + rng() * 0.18),
-      radius * (0.9 + rng() * 0.25)
+      radius * (0.9 + rng() * 0.25),
+      radius * (0.28 + rng() * 0.12),
+      radius * (0.86 + rng() * 0.24)
     );
-    main.rotation.set(rng() * 0.4, rng() * Math.PI * 2, rng() * 0.4);
+    main.rotation.set(rng() * 0.3, rng() * Math.PI * 2, rng() * 0.3);
     clump.add(main);
 
-    // 2 overlapping smaller lobes for organic mud-clump silhouette
-    const lobeCount = 2;
+    // 1–2 tiny satellite splatter flecks
+    const lobeCount = rng() > 0.45 ? 2 : 1;
     for (let i = 0; i < lobeCount; i++) {
       const lobe = new THREE.Mesh(blobGeo, mat);
       const angle = rng() * Math.PI * 2;
-      const offsetDist = radius * (0.42 + rng() * 0.32);
-      const lobeR = radius * (0.42 + rng() * 0.24);
-      lobe.position.set(Math.cos(angle) * offsetDist, -radius * 0.06, Math.sin(angle) * offsetDist);
-      lobe.scale.set(lobeR, lobeR * 0.55, lobeR);
-      lobe.rotation.set(rng() * 0.6, rng() * Math.PI, rng() * 0.6);
+      const offsetDist = radius * (0.48 + rng() * 0.34);
+      const lobeR = radius * (0.36 + rng() * 0.2);
+      lobe.position.set(Math.cos(angle) * offsetDist, -radius * 0.04, Math.sin(angle) * offsetDist);
+      lobe.scale.set(lobeR, lobeR * 0.36, lobeR);
+      lobe.rotation.set(rng() * 0.5, rng() * Math.PI, rng() * 0.5);
       clump.add(lobe);
     }
 
@@ -134,73 +137,94 @@ export function createMudSystem(scene) {
 
     totalBlobs = 0;
     remainingBlobs = 0;
+    foamyBlobs = 0;
   }
 
   function spawnForSubject(subject, roundSeed = 1) {
     clear();
     const rng = mulberry32(roundSeed * 9973 + subject.id.length * 131);
+    let nextId = 0;
 
     for (let i = 0; i < subject.anchors.length; i++) {
       const anchor = subject.anchors[i];
-      const radius = (anchor.radius || 0.24) * (0.88 + rng() * 0.26);
-      const mat = mudMaterials[Math.floor(rng() * mudMaterials.length)];
-      const clump = buildClumpMesh(rng, radius, mat);
-
-      clump.position.set(
-        anchor.position[0] + (rng() - 0.5) * 0.05,
-        anchor.position[1] + (rng() - 0.5) * 0.05,
-        anchor.position[2] + (rng() - 0.5) * 0.03
-      );
-
-      // Align clump's local +Y with surface normal so it hugs the toy body cleanly
+      const baseRadius = Math.min(anchor.radius || 0.15, 0.165);
       const normal = anchor.normal || [0, 0, 1];
       tmpNormal.set(normal[0], normal[1], normal[2]).normalize();
       tmpQuat.setFromUnitVectors(tmpUp, tmpNormal);
-      clump.quaternion.copy(tmpQuat);
-      clump.rotateY(rng() * Math.PI * 2);
 
-      const parent = anchor.parent || subject.root;
-      parent.add(clump);
+      // Compute two surface tangents so sub-splatters sit flush along the toy's skin
+      if (Math.abs(tmpNormal.y) < 0.92) {
+        tmpTangent1.crossVectors(tmpUp, tmpNormal).normalize();
+      } else {
+        tmpTangent1.crossVectors(tmpAxis, tmpNormal).normalize();
+      }
+      tmpTangent2.crossVectors(tmpNormal, tmpTangent1).normalize();
 
-      activeBlobs.push({
-        id: i,
-        mesh: clump,
-        radius,
-        state: 'dirty', // 'dirty' | 'foamy' | 'removed'
-        worldPos: new THREE.Vector3(),
-        screenX: 0,
-        screenY: 0,
-        screenRadius: 24,
-        visibleInView: false,
-      });
+      // Spawn 2 finer mud dots per anchor zone (~84-88 detailed spots per toy)
+      const subCount = 2;
+      for (let s = 0; s < subCount; s++) {
+        const radius =
+          s === 0
+            ? baseRadius * (0.76 + rng() * 0.24)
+            : baseRadius * (0.56 + rng() * 0.24);
+        const mat = mudMaterials[Math.floor(rng() * mudMaterials.length)];
+        const clump = buildFineClumpMesh(rng, radius, mat);
+
+        const spread = s === 0 ? 0.04 : 0.13;
+        const angle = rng() * Math.PI * 2;
+        const d1 = Math.cos(angle) * spread * (0.5 + rng() * 0.5);
+        const d2 = Math.sin(angle) * spread * (0.5 + rng() * 0.5);
+
+        clump.position.set(
+          anchor.position[0] + tmpTangent1.x * d1 + tmpTangent2.x * d2,
+          anchor.position[1] + tmpTangent1.y * d1 + tmpTangent2.y * d2,
+          anchor.position[2] + tmpTangent1.z * d1 + tmpTangent2.z * d2
+        );
+
+        clump.quaternion.copy(tmpQuat);
+        clump.rotateY(rng() * Math.PI * 2);
+
+        const parent = anchor.parent || subject.root;
+        parent.add(clump);
+
+        activeBlobs.push({
+          id: nextId++,
+          mesh: clump,
+          radius,
+          state: 'dirty', // 'dirty' | 'foamy' | 'removed'
+          foamCooldown: 0,
+          worldPos: new THREE.Vector3(),
+          screenX: 0,
+          screenY: 0,
+          screenRadius: 16,
+        });
+      }
     }
 
     totalBlobs = activeBlobs.length;
     remainingBlobs = totalBlobs;
+    foamyBlobs = 0;
   }
 
-  /**
-   * Resolves a hit on a blob according to current washMode ('oneStep' in v1.0, hook for 'twoStep').
-   */
-  function resolveHit(blob, mode = washMode) {
-    if (blob.state === 'removed') return null;
+  function convertBlobToFoam(blob, hitPos) {
+    blob.state = 'foamy';
+    blob.foamCooldown = CONFIG.TIMINGS.FOAM_RINSE_COOLDOWN_S;
+    foamyBlobs += 1;
 
-    blob.mesh.getWorldPosition(tmpWorld);
-    const hitPos = tmpWorld.clone();
+    blob.mesh.traverse((child) => {
+      if (child.isMesh) {
+        child.geometry = foamGeo;
+        child.material = foamMaterial;
+      }
+    });
+    blob.mesh.scale.set(1.24, 1.55, 1.24);
+    return { action: 'foam', worldPos: hitPos };
+  }
 
-    if (mode === 'twoStep' && blob.state === 'dirty') {
-      // Phase B hook: convert mud clump into fluffy foam cluster
-      blob.state = 'foamy';
-      blob.mesh.traverse((child) => {
-        if (child.isMesh) {
-          child.material = foamMaterial;
-        }
-      });
-      blob.mesh.scale.setScalar(1.22);
-      return { action: 'foam', worldPos: hitPos };
+  function popBlobOff(blob, hitPos, wasWater = false) {
+    if (blob.state === 'foamy') {
+      foamyBlobs = Math.max(0, foamyBlobs - 1);
     }
-
-    // Standard v1.0 1-step removal: logically remove immediately and fling visually in world space
     blob.state = 'removed';
     remainingBlobs = Math.max(0, remainingBlobs - 1);
 
@@ -221,26 +245,63 @@ export function createMudSystem(scene) {
     flyingBlobs.push({
       mesh: blob.mesh,
       age: 0,
-      life: 0.28,
+      life: 0.26,
       baseScale: worldScale.clone(),
-      vx: (Math.random() - 0.5) * 4.2,
-      vy: 2.2 + Math.random() * 2.0,
-      vz: 2.4 + Math.random() * 1.8,
+      vx: (Math.random() - 0.5) * (wasWater ? 5.2 : 3.8),
+      vy: (wasWater ? 1.8 : 2.1) + Math.random() * 1.8,
+      vz: 2.2 + Math.random() * 1.6,
       rx: (Math.random() - 0.5) * 14,
       ry: (Math.random() - 0.5) * 14,
     });
 
-    return { action: 'pop', worldPos: hitPos };
+    return { action: wasWater ? 'rinse' : 'pop', worldPos: hitPos, wasFoam: wasWater };
   }
 
   /**
-   * Projects all active mud blobs to canvas CSS pixels and tests swept pointer segments.
+   * Resolves a hit on a blob according to active wash tool ('sponge' | 'hose' | 'brush') or rain.
+   * - Sponge: turns dirty mud into puffy white soap foam; a second pass after cooldown pops foam cleanly!
+   * - Hose: blasts away both foam and mud with water splashes.
+   * - Brush: whirls away both mud and foam quickly in soapy bursts.
    */
-  function processScrub(segments, camera, viewportWidth, viewportHeight, brushRadiusPx) {
+  function resolveHit(blob, tool = 'sponge') {
+    if (blob.state === 'removed') return null;
+
+    blob.mesh.getWorldPosition(tmpWorld);
+    const hitPos = tmpWorld.clone();
+
+    if (tool === 'sponge' && washMode === 'foam') {
+      if (blob.state === 'dirty') {
+        return convertBlobToFoam(blob, hitPos);
+      }
+      if (blob.foamCooldown > 0) {
+        return null;
+      }
+      return popBlobOff(blob, hitPos, false);
+    }
+
+    if (tool === 'hose' || tool === 'rain') {
+      return popBlobOff(blob, hitPos, true);
+    }
+
+    // 'brush' or 'oneStep' pops directly
+    return popBlobOff(blob, hitPos, false);
+  }
+
+  /**
+   * Projects all active mud/foam blobs to canvas CSS pixels and tests swept pointer segments.
+   */
+  function processScrub(
+    segments,
+    camera,
+    viewportWidth,
+    viewportHeight,
+    brushRadiusPx,
+    tool = 'sponge'
+  ) {
     if (segments.length === 0 || remainingBlobs === 0) return [];
 
-    // Camera right vector for projecting blob world radius accurately into CSS pixels
     tmpRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    const toolRadiusScale = tool === 'brush' ? 1.2 : tool === 'hose' ? 1.12 : 1.0;
 
     const hits = [];
     for (const blob of activeBlobs) {
@@ -256,7 +317,7 @@ export function createMudSystem(scene) {
       tmpEdge.copy(blob.worldPos).addScaledVector(tmpRight, blob.radius).project(camera);
       const ex = (tmpEdge.x * 0.5 + 0.5) * viewportWidth;
       const ey = (-tmpEdge.y * 0.5 + 0.5) * viewportHeight;
-      const blobScreenR = Math.max(16, Math.hypot(ex - sx, ey - sy));
+      const blobScreenR = Math.max(10, Math.hypot(ex - sx, ey - sy));
 
       blob.screenX = sx;
       blob.screenY = sy;
@@ -264,10 +325,10 @@ export function createMudSystem(scene) {
 
       for (const seg of segments) {
         const touchBoost = seg.pointerType === 'touch' ? CONFIG.SCRUB.TOUCH_BONUS_MULTIPLIER : 1;
-        const combinedR = brushRadiusPx * touchBoost + blobScreenR;
+        const combinedR = brushRadiusPx * toolRadiusScale * touchBoost + blobScreenR;
         const distSq = distanceToSegmentSquared(sx, sy, seg.x1, seg.y1, seg.x2, seg.y2);
         if (distSq <= combinedR * combinedR) {
-          const result = resolveHit(blob, washMode);
+          const result = resolveHit(blob, tool);
           if (result) {
             hits.push(result);
           }
@@ -280,18 +341,43 @@ export function createMudSystem(scene) {
   }
 
   /**
-   * Pops one remaining blob for the auto-finish cascade.
+   * Washes blobs underneath the sweeping 3D raincloud at worldX.
+   * Rinses all foam immediately and washes away loosened mud spots in the rain band!
    */
+  function processRainBand(cloudWorldX, bandHalfWidth = 0.72, maxPops = 4) {
+    if (remainingBlobs === 0) return [];
+    const hits = [];
+    for (const blob of activeBlobs) {
+      if (blob.state === 'removed') continue;
+      if (hits.length >= maxPops) break;
+      blob.mesh.getWorldPosition(blob.worldPos);
+      if (Math.abs(blob.worldPos.x - cloudWorldX) <= bandHalfWidth) {
+        // Rain always rinses foam immediately and washes mud steadily
+        if (blob.state === 'foamy' || Math.random() < 0.65) {
+          const res = resolveHit(blob, 'rain');
+          if (res) hits.push(res);
+        }
+      }
+    }
+    return hits;
+  }
+
   function popNextRemaining() {
     for (const blob of activeBlobs) {
       if (blob.state !== 'removed') {
-        return resolveHit(blob, 'oneStep');
+        return popBlobOff(blob, blob.mesh.getWorldPosition(tmpWorld).clone(), blob.state === 'foamy');
       }
     }
     return null;
   }
 
   function update(dt) {
+    for (const blob of activeBlobs) {
+      if (blob.foamCooldown > 0) {
+        blob.foamCooldown = Math.max(0, blob.foamCooldown - dt);
+      }
+    }
+
     for (let i = flyingBlobs.length - 1; i >= 0; i--) {
       const f = flyingBlobs[i];
       f.age += dt;
@@ -327,6 +413,10 @@ export function createMudSystem(scene) {
     return remainingBlobs;
   }
 
+  function getFoamyCount() {
+    return foamyBlobs;
+  }
+
   function getTotalCount() {
     return totalBlobs;
   }
@@ -340,7 +430,7 @@ export function createMudSystem(scene) {
   }
 
   function setWashMode(nextMode) {
-    washMode = nextMode === 'twoStep' ? 'twoStep' : 'oneStep';
+    washMode = nextMode === 'oneStep' ? 'oneStep' : 'foam';
   }
 
   function setMessType(nextType) {
@@ -351,6 +441,7 @@ export function createMudSystem(scene) {
     clear();
     scene.remove(flingGroup);
     blobGeo.dispose();
+    foamGeo.dispose();
     for (const mat of mudMaterials) mat.dispose();
     foamMaterial.dispose();
   }
@@ -358,6 +449,7 @@ export function createMudSystem(scene) {
   return {
     spawnForSubject,
     processScrub,
+    processRainBand,
     resolveHit,
     popNextRemaining,
     update,
@@ -365,6 +457,7 @@ export function createMudSystem(scene) {
     shouldAutoFinish,
     getProgress,
     getRemainingCount,
+    getFoamyCount,
     getTotalCount,
     setMudColor,
     getMudColor,

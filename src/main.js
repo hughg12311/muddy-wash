@@ -1,4 +1,5 @@
 import './style.css';
+import { CONFIG } from './config.js';
 import { createAudioSynth } from './audio/synth.js';
 import { createSceneContext } from './engine/scene.js';
 import { createInputController } from './engine/input.js';
@@ -9,6 +10,7 @@ import { createGameLoop } from './engine/gameLoop.js';
 import { createSubjectRegistry } from './subjects/index.js';
 import { createPicker } from './ui/picker.js';
 import { createColorPicker } from './ui/colorPicker.js';
+import { createToolPicker } from './ui/toolPicker.js';
 import { createParentControls } from './ui/parentControls.js';
 
 function applyToddlerProofing() {
@@ -36,6 +38,7 @@ function bootstrap() {
   const topControlsEl = document.getElementById('top-controls');
   const toyColorDockEl = document.getElementById('toy-color-dock');
   const mudColorDockEl = document.getElementById('mud-color-dock');
+  const washToolDockEl = document.getElementById('wash-tool-dock');
   const soundBtn = document.getElementById('sound-btn');
   const fullscreenBtn = document.getElementById('fullscreen-btn');
   const toastEl = document.getElementById('status-toast');
@@ -66,7 +69,7 @@ function bootstrap() {
   const particles = createParticleSystem(sceneCtx.scene);
   const sponge = createSponge(sceneCtx.foregroundScene);
   const input = createInputController(sceneCtx.renderer.domElement, mountEl, {
-    excludedElements: [dockEl, topControlsEl, toyColorDockEl, mudColorDockEl],
+    excludedElements: [dockEl, topControlsEl, toyColorDockEl, mudColorDockEl, washToolDockEl],
   });
 
   // Render crisp cached miniature 3D thumbnails of each clean subject once at startup
@@ -81,6 +84,7 @@ function bootstrap() {
 
   let picker = null;
   let colorPicker = null;
+  let toolPicker = null;
 
   const gameLoop = createGameLoop({
     sceneCtx,
@@ -94,7 +98,26 @@ function bootstrap() {
       if (picker) picker.setActive(subjectId);
       if (colorPicker) colorPicker.setActiveToyColor(currentColor);
     },
+    onFoamStateChange: (invited) => {
+      if (toolPicker) toolPicker.setRainInvited(invited);
+    },
   });
+
+  // Tap directly on the dinosaur/truck to make it jump & roar/honk!
+  const unsubTap = input.onTap((pos) => {
+    audio.unlock();
+    gameLoop.pokeSubject(pos);
+  });
+
+  // Press Spacebar on laptops for a joyful 3D Bubble Party!
+  const handleKeyDown = (ev) => {
+    if (ev.code === 'Space' && !ev.repeat) {
+      ev.preventDefault();
+      audio.unlock();
+      gameLoop.triggerBubbleParty();
+    }
+  };
+  window.addEventListener('keydown', handleKeyDown);
 
   picker = createPicker(dockEl, registry.getAll(), thumbnails, {
     onSelect: (subjectId) => {
@@ -130,6 +153,24 @@ function bootstrap() {
   });
   colorPicker.setActiveMudColor(mudSystem.getMudColor());
 
+  toolPicker = createToolPicker(washToolDockEl, {
+    onToolSelect: (toolId) => {
+      audio.unlock();
+      audio.playPickerTap();
+      gameLoop.setWashTool(toolId);
+      toolPicker.setActiveTool(toolId);
+    },
+    onRainTrigger: () => {
+      audio.unlock();
+      gameLoop.triggerRaincloud();
+    },
+    onBubbleParty: () => {
+      audio.unlock();
+      gameLoop.triggerBubbleParty();
+    },
+  });
+  toolPicker.setActiveTool(CONFIG.SCRUB.DEFAULT_WASH_TOOL);
+
   const parentControls = createParentControls({
     soundBtn,
     fullscreenBtn,
@@ -139,7 +180,11 @@ function bootstrap() {
 
   // Initial sizing & responsive resize / orientation handling
   const handleResize = () => {
-    gameLoop.handleResize(picker.getDockHeight(), colorPicker.getLeftRailWidth());
+    gameLoop.handleResize(
+      picker.getDockHeight(),
+      colorPicker.getLeftRailWidth(),
+      toolPicker.getRightRailWidth()
+    );
   };
   window.addEventListener('resize', handleResize);
   window.addEventListener('orientationchange', () => {
@@ -161,8 +206,11 @@ function bootstrap() {
       gameLoop.setPaused(true);
       return;
     }
+    unsubTap();
+    window.removeEventListener('keydown', handleKeyDown);
     gameLoop.dispose();
     parentControls.dispose();
+    toolPicker.dispose();
     colorPicker.dispose();
     picker.dispose();
     input.dispose();

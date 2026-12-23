@@ -43,19 +43,19 @@ export function createParticleSystem(scene) {
     });
   }
 
-  // 2. Mud / water splash droplets
+  // 2. Mud / water / rain splash droplets
   const dropletGeo = new THREE.SphereGeometry(1, 8, 8);
   const mudDropMat = new THREE.MeshStandardMaterial({
-    color: 0x6b4426,
+    color: 0x6e4425,
     roughness: 0.72,
     metalness: 0,
   });
   const waterDropMat = new THREE.MeshStandardMaterial({
-    color: 0x7fdcff,
-    roughness: 0.18,
+    color: 0x62d4ff,
+    roughness: 0.14,
     metalness: 0.05,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.88,
   });
   disposables.push(dropletGeo, mudDropMat, waterDropMat);
 
@@ -70,6 +70,7 @@ export function createParticleSystem(scene) {
       age: 0,
       life: 0.5,
       baseScale: 0.08,
+      stretchY: 1,
       vx: 0,
       vy: 0,
       vz: 0,
@@ -107,7 +108,7 @@ export function createParticleSystem(scene) {
     });
   }
 
-  // 4. Clean-paint gleam sparkles (4-point 3D stars using octahedrons)
+  // 4. Clean-paint gleam sparkles
   const sparkleGeo = new THREE.OctahedronGeometry(0.13, 0);
   const sparkleMat = new THREE.MeshBasicMaterial({
     color: 0xfffce0,
@@ -131,6 +132,35 @@ export function createParticleSystem(scene) {
       rotSpeed: 4,
     });
   }
+
+  // 5. Cheerful animated 3D Raincloud for shower rinsing!
+  const rainCloud = new THREE.Group();
+  rainCloud.visible = false;
+  const cloudPuffGeo = new THREE.SphereGeometry(0.62, 16, 12);
+  const cloudMat = new THREE.MeshStandardMaterial({
+    color: 0xe3f4ff,
+    roughness: 0.52,
+    metalness: 0.02,
+  });
+  disposables.push(cloudPuffGeo, cloudMat);
+  [
+    [0, 0.16, 0, 1.15],
+    [-0.68, -0.02, 0.06, 0.88],
+    [0.72, -0.04, -0.04, 0.9],
+    [-0.32, 0.42, -0.08, 0.78],
+    [0.34, 0.38, 0.08, 0.82],
+  ].forEach(([x, y, z, s]) => {
+    const puff = new THREE.Mesh(cloudPuffGeo, cloudMat);
+    puff.position.set(x, y, z);
+    puff.scale.set(s * 1.15, s * 0.86, s * 0.84);
+    rainCloud.add(puff);
+  });
+  group.add(rainCloud);
+
+  let rainActive = false;
+  let rainElapsed = 0;
+  let rainDropAccum = 0;
+  let rainWorldX = -3.6;
 
   let bubbleCursor = 0;
   let dropletCursor = 0;
@@ -168,14 +198,56 @@ export function createParticleSystem(scene) {
       p.age = 0;
       p.life = 0.32 + Math.random() * 0.22;
       p.baseScale = 0.045 + Math.random() * 0.05;
-      p.vx = (Math.random() - 0.5) * 3.4;
-      p.vy = 1.6 + Math.random() * 2.2;
+      p.stretchY = isWater ? 1.55 : 1.0;
+      p.vx = (Math.random() - 0.5) * (isWater ? 4.2 : 3.2);
+      p.vy = (isWater ? 2.0 : 1.5) + Math.random() * 2.2;
       p.vz = 0.8 + Math.random() * 1.8;
       p.mesh.material = isWater ? waterDropMat : mudDropMat;
       p.mesh.position.copy(worldPos);
-      p.mesh.scale.setScalar(p.baseScale);
+      p.mesh.scale.set(p.baseScale, p.baseScale * p.stretchY, p.baseScale);
       p.mesh.visible = true;
     }
+  }
+
+  function spawnRaindrops(cloudX, cloudY, count = 4) {
+    for (let i = 0; i < count; i++) {
+      const p = droplets[dropletCursor];
+      dropletCursor = (dropletCursor + 1) % droplets.length;
+      p.active = true;
+      p.age = 0;
+      p.life = 0.52 + Math.random() * 0.18;
+      p.baseScale = 0.045 + Math.random() * 0.025;
+      p.stretchY = 2.6;
+      p.vx = (Math.random() - 0.5) * 0.45;
+      p.vy = -5.4 - Math.random() * 2.2;
+      p.vz = (Math.random() - 0.5) * 0.4;
+      p.mesh.material = waterDropMat;
+      p.mesh.position.set(
+        cloudX + (Math.random() - 0.5) * 1.8,
+        cloudY - 0.25,
+        0.35 + (Math.random() - 0.5) * 0.9
+      );
+      p.mesh.scale.set(p.baseScale, p.baseScale * p.stretchY, p.baseScale);
+      p.mesh.visible = true;
+    }
+  }
+
+  function triggerRaincloud() {
+    rainActive = true;
+    rainElapsed = 0;
+    rainDropAccum = 0;
+    rainWorldX = -3.8;
+    rainCloud.visible = true;
+    rainCloud.position.set(rainWorldX, 4.15, 0.35);
+    rainCloud.scale.setScalar(0.01);
+  }
+
+  function getRaincloudState() {
+    return {
+      active: rainActive,
+      worldX: rainWorldX,
+      progress: rainActive ? Math.min(1, rainElapsed / CONFIG.TIMINGS.RAINCLOUD_S) : 0,
+    };
   }
 
   function spawnCelebrationConfetti(centerPos, count = 64) {
@@ -223,15 +295,12 @@ export function createParticleSystem(scene) {
     }
   }
 
-  /**
-   * Phase C hook: launch a playful wave of extra soap bubbles across the screen.
-   */
-  function spawnBubbleWave(centerPos, count = 18) {
+  function spawnBubbleWave(centerPos, count = 22) {
     const tmp = new THREE.Vector3();
     for (let i = 0; i < count; i++) {
       tmp.set(
-        centerPos.x + (Math.random() - 0.5) * 5.2,
-        0.3 + Math.random() * 1.4,
+        centerPos.x + (Math.random() - 0.5) * 5.6,
+        0.3 + Math.random() * 1.5,
         centerPos.z + (Math.random() - 0.3) * 1.5
       );
       spawnBubbles(tmp, 1);
@@ -239,6 +308,9 @@ export function createParticleSystem(scene) {
   }
 
   function clear() {
+    rainActive = false;
+    rainElapsed = 0;
+    rainCloud.visible = false;
     for (const p of bubbles) {
       p.active = false;
       p.mesh.visible = false;
@@ -258,6 +330,27 @@ export function createParticleSystem(scene) {
   }
 
   function update(dt) {
+    if (rainActive) {
+      rainElapsed += dt;
+      const t = rainElapsed / CONFIG.TIMINGS.RAINCLOUD_S;
+      if (t >= 1) {
+        rainActive = false;
+        rainCloud.visible = false;
+      } else {
+        rainWorldX = THREE.MathUtils.lerp(-3.8, 3.8, t);
+        const bobY = 4.15 + Math.sin(rainElapsed * 6) * 0.12;
+        const edgeScale = t < 0.14 ? t / 0.14 : t > 0.84 ? (1 - t) / 0.16 : 1;
+        rainCloud.position.set(rainWorldX, bobY, 0.35);
+        rainCloud.scale.setScalar(Math.max(0.01, edgeScale));
+
+        rainDropAccum += dt;
+        while (rainDropAccum >= 0.032) {
+          rainDropAccum -= 0.032;
+          spawnRaindrops(rainWorldX, bobY, 3);
+        }
+      }
+    }
+
     for (const p of bubbles) {
       if (!p.active) continue;
       p.age += dt;
@@ -272,7 +365,6 @@ export function createParticleSystem(scene) {
       p.mesh.position.z += p.vz * dt;
       p.vx *= 0.96;
 
-      // Pop in rapidly, hover smoothly, pop out right at the end
       let s = p.baseScale;
       if (t < 0.14) {
         s *= t / 0.14;
@@ -295,7 +387,8 @@ export function createParticleSystem(scene) {
       p.mesh.position.x += p.vx * dt;
       p.mesh.position.y += p.vy * dt;
       p.mesh.position.z += p.vz * dt;
-      p.mesh.scale.setScalar(Math.max(0.001, p.baseScale * (1 - t * 0.8)));
+      const s = Math.max(0.001, p.baseScale * (1 - t * 0.72));
+      p.mesh.scale.set(s, s * p.stretchY, s);
     }
 
     for (const p of confetti) {
@@ -358,6 +451,8 @@ export function createParticleSystem(scene) {
     spawnCelebrationConfetti,
     spawnSparkles,
     spawnBubbleWave,
+    triggerRaincloud,
+    getRaincloudState,
     setSplashColor,
     clear,
     update,
