@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#7fd4ff" />
+    <title>Muddy Wash 3D</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="canvas-mount" aria-label="Muddy Wash 3D play area"></div>
+
+      <div id="top-controls" class="top-controls" aria-label="Parent controls">
+        <button
+          id="sound-btn"
+          class="control-pill"
+          type="button"
+          aria-label="Toggle sound"
+          title="Sound"
+        ></button>
+
+        <button
+          id="fullscreen-btn"
+          class="control-pill hold-btn"
+          type="button"
+          aria-label="Hold 2 seconds for fullscreen"
+          title="Hold 2 seconds for fullscreen"
+        >
+          <svg class="hold-ring" viewBox="0 0 48 48" aria-hidden="true">
+            <circle class="hold-ring-track" cx="24" cy="24" r="20" />
+            <circle class="hold-ring-fill" cx="24" cy="24" r="20" />
+          </svg>
+          <span class="hold-icon" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <div id="status-toast" class="status-toast" role="status" aria-live="polite"></div>
+
+      <nav id="picker-dock" class="picker-dock" aria-label="Choose a toy to wash"></nav>
+
+      <div id="webgl-fallback" class="webgl-fallback" hidden>
+        <div class="fallback-card">
+          <h1>Muddy Wash 3D</h1>
+          <p>This device or browser does not have 3D graphics (WebGL) enabled right now.</p>
+          <p>Try opening the page in a modern browser with hardware acceleration turned on.</p>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

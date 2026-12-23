@@ -1,0 +1,18 @@
+{
+  "name": "muddy-wash",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Muddy Wash 3D — zero-friction hover-and-touch 3D car & dino wash for toddlers",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}
