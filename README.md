@@ -5,11 +5,17 @@ A zero-friction, hover-and-touch 3D car & dinosaur wash game built for toddlers 
 ## Features (v1.0 — 1-Step Pure Scrub)
 
 - **Zero-Friction Scrubbing**: Move the mouse/trackpad or drag a finger across the muddy 3D toy with a chunky soapy 3D sponge — no clicking or holding required, forgiving swept-path hitboxes, no fail states, and no timers.
-- **4 Procedural 3D Toys (Zero External Assets)**:
-  - **Brontosaurus Dinosaur** — mint-green body, cream belly, purple back bumps, wagging tail, and friendly cartoon roar.
+- **7 Procedural 3D Toys (Zero External Assets)**:
+  - **Brontosaurus** — mint-green body, cream belly, purple back bumps, wagging tail, and friendly cartoon roar.
+  - **T-Rex** — sunny-orange chunky T-Rex with big smiling chomping jaw, tiny arms, and stomping walk.
+  - **Stegosaurus** — sky-blue arched body with sunny-yellow diamond back plates and spiky thagomizer tail.
+  - **Triceratops** — lavender-purple body with scalloped head frill and three rounded cream horns.
   - **Monster Truck** — coral-red pickup body, giant treaded tires, coil-spring suspension jumps, and dual-tone truck horn.
-  - **Garbage Truck** — bright lime compactor, yellow cab, flashing amber beacon, articulated rear bin-lifter, and double-beep horn.
+  - **Garbage Truck** — bright green compactor, yellow cab, flashing amber beacon, articulated rear bin-lifter, and double-beep horn.
   - **Digger / Excavator** — golden-yellow cab on caterpillar tracks with an articulated boom, stick, and scooping bucket.
+- **Live Color Selectors**:
+  - **Toy Paint Swatches** (left rail): Tap any glossy paint circle to repaint the active dinosaur or truck live (and update its thumbnail in the bottom dock).
+  - **Mud / Mess Color Swatches** (top-left splats): Switch live between classic brown mud, green slime, purple paint, blue paint, and pink paint—matching splash droplets included.
 - **Picture Picker Dock**: Large chunky buttons at the bottom with live-rendered 3D thumbnails of each toy. Tap/click any toy at any time to swap immediately, or let the next toy roll in automatically after each celebration.
 - **Auto-Finish & Celebration**: Once ~82% of the mud is washed away, the final few blobs cascade-pop automatically, triggering 3D confetti, clean-paint sparkles, a happy animation, and a Web Audio synth horn/roar + chime fanfare.
 - **100% Web Audio API Synth**: Procedural bubble pops, squeaks, dino stomps & roar, engine rumbles, truck horns, and celebration chimes. Starts silently if browser autoplay is locked and unlocks automatically on the first tap, click, or keypress.

@@ -10,10 +10,12 @@ import {
   makeWindowMaterial,
 } from './index.js';
 
+const DEFAULT_COLOR = '#ffc928';
+
 export function createDigger() {
   const root = new THREE.Group();
 
-  const yellowMat = makeGlossyMaterial(0xffc928, 0.26, 0.06);
+  const yellowMat = makeGlossyMaterial(DEFAULT_COLOR, 0.26, 0.06);
   const orangeMat = makeGlossyMaterial(0xff8a24, 0.3, 0.05);
   const trackMat = makeMatteMaterial(0x323944, 0.78, 0.04);
   const darkMetalMat = makeMatteMaterial(0x4b5766, 0.52, 0.28);
@@ -269,11 +271,17 @@ export function createDigger() {
     bucketPivot.rotation.z = Math.sin(stateTime * 2.8) * 0.08;
   }
 
+  function setPrimaryColor(hex) {
+    yellowMat.color.set(hex);
+  }
+
   return {
     id: 'digger',
+    defaultColor: DEFAULT_COLOR,
     root,
     anchors,
     bounds: { halfWidth: 3.15, halfHeight: 2.18, halfDepth: 1.45, centerY: 1.68 },
+    setPrimaryColor,
     reset,
     update,
     dispose: () => disposeObjectTree(root),

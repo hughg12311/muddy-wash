@@ -38,6 +38,24 @@ export const CONFIG = {
   PARENT: {
     FULLSCREEN_HOLD_MS: 2000,
   },
+  COLORS: {
+    TOY_SWATCHES: [
+      { id: 'mint', label: 'Green', hex: '#4ed18f' },
+      { id: 'tangerine', label: 'Orange', hex: '#ff8438' },
+      { id: 'sky', label: 'Blue', hex: '#3eb8ff' },
+      { id: 'lavender', label: 'Purple', hex: '#9c72f5' },
+      { id: 'coral', label: 'Red', hex: '#ff524f' },
+      { id: 'sunny', label: 'Yellow', hex: '#ffc928' },
+      { id: 'pink', label: 'Pink', hex: '#ff6eb4' },
+    ],
+    MUD_SWATCHES: [
+      { id: 'mud', label: 'Brown Mud', hex: '#6e4425' },
+      { id: 'slime', label: 'Green Slime', hex: '#58b93a' },
+      { id: 'berry', label: 'Purple Paint', hex: '#9b4dff' },
+      { id: 'ocean', label: 'Blue Paint', hex: '#2e9bff' },
+      { id: 'bubblegum', label: 'Pink Paint', hex: '#ff5ea8' },
+    ],
+  },
 };
 
 export const GAME_STATES = {

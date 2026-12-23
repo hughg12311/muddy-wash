@@ -311,15 +311,25 @@ export function createAudioSynth() {
     });
   }
 
+  function isDinosaurSubject(subjectId) {
+    return (
+      subjectId === 'dinosaur' ||
+      subjectId === 'trex' ||
+      subjectId === 'stegosaurus' ||
+      subjectId === 'triceratops'
+    );
+  }
+
   function playArrival(subjectId) {
     if (!isPlayable()) return;
-    if (subjectId === 'dinosaur') {
+    if (isDinosaurSubject(subjectId)) {
+      const basePitch = subjectId === 'trex' ? 105 : subjectId === 'triceratops' ? 114 : 124;
       // Three friendly cushioned dino stomps
       [0, 0.21, 0.42].forEach((offset, idx) => {
         playTone({
           type: 'sine',
-          freqStart: 122 - idx * 6,
-          freqEnd: 46,
+          freqStart: basePitch - idx * 6,
+          freqEnd: 44,
           startOffset: offset,
           duration: 0.16,
           peakGain: 0.26,
@@ -369,8 +379,17 @@ export function createAudioSynth() {
     if (!isPlayable()) return;
     const now = ctx.currentTime;
 
-    if (subjectId === 'dinosaur') {
-      // Friendly playful cartoon dino roar (warm rising-falling vocal sweep)
+    if (isDinosaurSubject(subjectId)) {
+      // Friendly playful cartoon dino roar tailored per species (never scary!)
+      const profile =
+        subjectId === 'trex'
+          ? { fStart: 135, fPeak: 245, fEnd: 108, filtStart: 420, filtPeak: 680, lfoRate: 21 }
+          : subjectId === 'stegosaurus'
+            ? { fStart: 210, fPeak: 350, fEnd: 185, filtStart: 620, filtPeak: 920, lfoRate: 15 }
+            : subjectId === 'triceratops'
+              ? { fStart: 150, fPeak: 270, fEnd: 165, filtStart: 480, filtPeak: 760, lfoRate: 14 }
+              : { fStart: 165, fPeak: 285, fEnd: 135, filtStart: 520, filtPeak: 780, lfoRate: 18 };
+
       const osc = ctx.createOscillator();
       const lfo = ctx.createOscillator();
       const lfoGain = ctx.createGain();
@@ -378,19 +397,19 @@ export function createAudioSynth() {
       const gain = ctx.createGain();
 
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(165, now);
-      osc.frequency.exponentialRampToValueAtTime(285, now + 0.16);
-      osc.frequency.exponentialRampToValueAtTime(135, now + 0.56);
+      osc.frequency.setValueAtTime(profile.fStart, now);
+      osc.frequency.exponentialRampToValueAtTime(profile.fPeak, now + 0.16);
+      osc.frequency.exponentialRampToValueAtTime(profile.fEnd, now + 0.56);
 
-      lfo.frequency.setValueAtTime(18, now);
+      lfo.frequency.setValueAtTime(profile.lfoRate, now);
       lfoGain.gain.setValueAtTime(14, now);
       lfo.connect(lfoGain);
       lfoGain.connect(osc.frequency);
 
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(520, now);
-      filter.frequency.linearRampToValueAtTime(780, now + 0.2);
-      filter.frequency.linearRampToValueAtTime(360, now + 0.56);
+      filter.frequency.setValueAtTime(profile.filtStart, now);
+      filter.frequency.linearRampToValueAtTime(profile.filtPeak, now + 0.2);
+      filter.frequency.linearRampToValueAtTime(profile.filtStart * 0.72, now + 0.56);
       filter.Q.setValueAtTime(2.2, now);
 
       gain.gain.setValueAtTime(0.0001, now);

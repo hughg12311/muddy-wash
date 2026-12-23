@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 
-const MUD_PALETTE = [0x6e4425, 0x5c371c, 0x7a4e2c, 0x643d20];
+const MUD_SHADE_DELTAS = [0, -0.06, 0.05, -0.03];
+const DEFAULT_MUD_COLOR = '#6e4425';
 
 // Deterministic tiny PRNG so mud variation looks rich and repeatable
 function mulberry32(seed) {
@@ -39,15 +40,34 @@ export function createMudSystem(scene) {
   scene.add(flingGroup);
 
   const blobGeo = new THREE.IcosahedronGeometry(1, 1);
-  const mudMaterials = MUD_PALETTE.map(
-    (color) =>
+  const mudMaterials = MUD_SHADE_DELTAS.map(
+    () =>
       new THREE.MeshStandardMaterial({
-        color,
+        color: DEFAULT_MUD_COLOR,
         roughness: 0.86,
         metalness: 0.02,
         flatShading: true,
       })
   );
+
+  let currentMudColor = DEFAULT_MUD_COLOR;
+
+  function applyMudPalette(hex) {
+    currentMudColor = hex;
+    const base = new THREE.Color(hex);
+    const hsl = { h: 0, s: 0, l: 0 };
+    base.getHSL(hsl);
+    mudMaterials.forEach((mat, i) => {
+      const delta = MUD_SHADE_DELTAS[i];
+      mat.color.setHSL(
+        hsl.h,
+        THREE.MathUtils.clamp(hsl.s + (delta < 0 ? 0.03 : -0.02), 0, 1),
+        THREE.MathUtils.clamp(hsl.l + delta, 0.12, 0.84)
+      );
+    });
+  }
+
+  applyMudPalette(DEFAULT_MUD_COLOR);
   // Phase B hook: soft white foam material for future 2-step car wash mode
   const foamMaterial = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -71,6 +91,7 @@ export function createMudSystem(scene) {
 
   function buildClumpMesh(rng, radius, mat) {
     const clump = new THREE.Group();
+    clump.userData.isMudClump = true;
 
     // Primary flattened lumpy splat
     const main = new THREE.Mesh(blobGeo, mat);
@@ -310,6 +331,14 @@ export function createMudSystem(scene) {
     return totalBlobs;
   }
 
+  function setMudColor(hex) {
+    applyMudPalette(hex);
+  }
+
+  function getMudColor() {
+    return currentMudColor;
+  }
+
   function setWashMode(nextMode) {
     washMode = nextMode === 'twoStep' ? 'twoStep' : 'oneStep';
   }
@@ -337,6 +366,8 @@ export function createMudSystem(scene) {
     getProgress,
     getRemainingCount,
     getTotalCount,
+    setMudColor,
+    getMudColor,
     setWashMode,
     setMessType,
     getMessType: () => messType,

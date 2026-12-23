@@ -8,6 +8,7 @@ import { createMudSystem } from './engine/mudSystem.js';
 import { createGameLoop } from './engine/gameLoop.js';
 import { createSubjectRegistry } from './subjects/index.js';
 import { createPicker } from './ui/picker.js';
+import { createColorPicker } from './ui/colorPicker.js';
 import { createParentControls } from './ui/parentControls.js';
 
 function applyToddlerProofing() {
@@ -33,6 +34,8 @@ function bootstrap() {
   const mountEl = document.getElementById('canvas-mount');
   const dockEl = document.getElementById('picker-dock');
   const topControlsEl = document.getElementById('top-controls');
+  const toyColorDockEl = document.getElementById('toy-color-dock');
+  const mudColorDockEl = document.getElementById('mud-color-dock');
   const soundBtn = document.getElementById('sound-btn');
   const fullscreenBtn = document.getElementById('fullscreen-btn');
   const toastEl = document.getElementById('status-toast');
@@ -63,7 +66,7 @@ function bootstrap() {
   const particles = createParticleSystem(sceneCtx.scene);
   const sponge = createSponge(sceneCtx.foregroundScene);
   const input = createInputController(sceneCtx.renderer.domElement, mountEl, {
-    excludedElements: [dockEl, topControlsEl],
+    excludedElements: [dockEl, topControlsEl, toyColorDockEl, mudColorDockEl],
   });
 
   // Render crisp cached miniature 3D thumbnails of each clean subject once at startup
@@ -77,6 +80,7 @@ function bootstrap() {
   }
 
   let picker = null;
+  let colorPicker = null;
 
   const gameLoop = createGameLoop({
     sceneCtx,
@@ -86,8 +90,9 @@ function bootstrap() {
     sponge,
     input,
     audio,
-    onSubjectChange: (subjectId) => {
+    onSubjectChange: (subjectId, currentColor) => {
       if (picker) picker.setActive(subjectId);
+      if (colorPicker) colorPicker.setActiveToyColor(currentColor);
     },
   });
 
@@ -99,6 +104,32 @@ function bootstrap() {
     },
   });
 
+  colorPicker = createColorPicker({
+    toyDockEl: toyColorDockEl,
+    mudDockEl: mudColorDockEl,
+    onToyColorSelect: (hex) => {
+      audio.unlock();
+      audio.playPickerTap();
+      const updatedSubject = gameLoop.setActiveSubjectColor(hex);
+      colorPicker.setActiveToyColor(hex);
+      if (updatedSubject) {
+        try {
+          const freshThumb = sceneCtx.renderSubjectThumbnail(updatedSubject, 192);
+          picker.updateThumbnail(updatedSubject.id, freshThumb);
+        } catch {
+          // Keep existing thumbnail if offscreen render fails
+        }
+      }
+    },
+    onMudColorSelect: (hex) => {
+      audio.unlock();
+      audio.playPop(2);
+      gameLoop.setMudColor(hex);
+      colorPicker.setActiveMudColor(hex);
+    },
+  });
+  colorPicker.setActiveMudColor(mudSystem.getMudColor());
+
   const parentControls = createParentControls({
     soundBtn,
     fullscreenBtn,
@@ -108,7 +139,7 @@ function bootstrap() {
 
   // Initial sizing & responsive resize / orientation handling
   const handleResize = () => {
-    gameLoop.handleResize(picker.getDockHeight());
+    gameLoop.handleResize(picker.getDockHeight(), colorPicker.getLeftRailWidth());
   };
   window.addEventListener('resize', handleResize);
   window.addEventListener('orientationchange', () => {
@@ -132,6 +163,7 @@ function bootstrap() {
     }
     gameLoop.dispose();
     parentControls.dispose();
+    colorPicker.dispose();
     picker.dispose();
     input.dispose();
     sponge.dispose();
