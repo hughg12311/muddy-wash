@@ -32,25 +32,16 @@ npm run build
 npm run preview
 ```
 
-## Private Hosting & Authentication (Recommended)
+## Deployment (GitHub Pages)
 
-Muddy Wash 3D is 100% static client-side HTML/JS/CSS (~150 KB gzipped) with no backend or external assets. Once loaded, all 3D rendering and Web Audio run locally on the device.
+Muddy Wash 3D is 100% static client-side HTML/JS/CSS (~151 KB gzipped) with no backend or external assets. Once loaded, all 3D rendering and Web Audio run locally on the device.
+
+Pushes to `main` automatically build and deploy to GitHub Pages via `.github/workflows/deploy.yml` (using `base: './'` in `vite.config.js`).
 
 ### Anti-Crawling Hardening (Included)
 - `index.html` sets `<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />`
 - `public/robots.txt` disallows all crawlers (`Disallow: /`)
-- `public/_headers` sends `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex` and `Referrer-Policy: no-referrer` (supported automatically by Cloudflare Pages and Netlify)
-- `.github/workflows/deploy.yml` is restricted to manual `workflow_dispatch` so pushes to `main` never accidentally publish a public site.
-
-### Recommended Free Authenticated Hosting Options
-
-> **Important:** GitHub Pages on Free and Pro personal plans is **publicly accessible** (even from a private repo); private Pages access control requires GitHub Enterprise Cloud.
-
-1. **Cloudflare Pages + Cloudflare Access (Zero Trust) — Free & Recommended**
-   - **Zero surprise bills:** Cloudflare Pages includes unlimited static requests and bandwidth on the free tier.
-   - **Real edge authentication:** Cloudflare Zero Trust Access is free for up to 50 users. Connect your private `muddy-wash` GitHub repo to Cloudflare Pages (`npm run build`, output `dist`), then protect the domain with a Cloudflare Access policy allowing only your email (one-time PIN or Google login). Crawlers and unauthenticated visitors are blocked at the edge before the app loads.
-2. **Home Wi-Fi / Tailscale Only (Zero Public Exposure)**
-   - Serve locally with `npm run preview -- --host` on your laptop/home server (or expose privately over your Tailnet with `tailscale serve`). Completely invisible to the public internet with zero hosting fees.
+- `public/_headers` sends `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex` and `Referrer-Policy: no-referrer` (used if deployed to Cloudflare Pages / Netlify)
 
 ## Planned Extensions (Architected Upfront)
 

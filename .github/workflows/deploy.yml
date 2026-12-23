@@ -1,8 +1,8 @@
 name: Deploy Muddy Wash 3D to GitHub Pages
 
-# Manual-only so pushes never accidentally publish a public GitHub Pages site.
-# For real authentication + zero bandwidth charges, prefer Cloudflare Pages + Cloudflare Access (see README.md).
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
