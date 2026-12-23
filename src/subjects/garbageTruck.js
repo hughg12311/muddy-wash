@@ -3,12 +3,15 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { GAME_STATES } from '../config.js';
 import {
   createCuteEye,
+  deriveAccentColor,
   disposeObjectTree,
   enableShadows,
   makeGlossyMaterial,
   makeMatteMaterial,
   makeWindowMaterial,
 } from './index.js';
+
+const DEFAULT_COLOR = '#4ed18f';
 
 function createTruckWheel(tireMat, hubMat) {
   const wheel = new THREE.Group();
@@ -35,8 +38,8 @@ export function createGarbageTruck() {
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
 
-  const limeMat = makeGlossyMaterial(0x52cc5a, 0.28, 0.04);
-  const darkGreenMat = makeGlossyMaterial(0x36a348, 0.34, 0.04);
+  const limeMat = makeGlossyMaterial(DEFAULT_COLOR, 0.28, 0.04);
+  const darkGreenMat = makeGlossyMaterial(deriveAccentColor(DEFAULT_COLOR, -0.14), 0.34, 0.04);
   const yellowMat = makeGlossyMaterial(0xffd233, 0.26, 0.05);
   const whiteMat = makeGlossyMaterial(0xf7fbff, 0.3, 0.04);
   const blueBinMat = makeGlossyMaterial(0x3b9eff, 0.32, 0.04);
@@ -252,11 +255,18 @@ export function createGarbageTruck() {
     binLifterPivot.rotation.z = Math.sin(stateTime * 1.8) * 0.05;
   }
 
+  function setPrimaryColor(hex) {
+    limeMat.color.set(hex);
+    darkGreenMat.color.set(deriveAccentColor(hex, -0.14));
+  }
+
   return {
     id: 'garbageTruck',
+    defaultColor: DEFAULT_COLOR,
     root,
     anchors,
     bounds: { halfWidth: 3.05, halfHeight: 1.92, halfDepth: 1.45, centerY: 1.48 },
+    setPrimaryColor,
     reset,
     update,
     dispose: () => disposeObjectTree(root),

@@ -35,6 +35,11 @@ export function createGameLoop({
   let cascadePopped = 0;
   let celebrationSparkleTimer = 0;
 
+  const subjectColors = new Map();
+  for (const s of registry.getAll()) {
+    subjectColors.set(s.id, s.defaultColor || '#4ed18f');
+  }
+
   const tmpCenter = new THREE.Vector3();
 
   function recomputeBrushSize() {
@@ -109,7 +114,33 @@ export function createGameLoop({
     audio.playArrival(currentSubject.id);
 
     if (onSubjectChange) {
-      onSubjectChange(currentSubject.id);
+      onSubjectChange(currentSubject.id, subjectColors.get(currentSubject.id));
+    }
+  }
+
+  function setActiveSubjectColor(hex) {
+    if (!currentSubject || !hex) return null;
+    subjectColors.set(currentSubject.id, hex);
+    if (typeof currentSubject.setPrimaryColor === 'function') {
+      currentSubject.setPrimaryColor(hex);
+    }
+    tmpCenter.set(sceneCtx.subjectStage.position.x, currentSubject.bounds.centerY, 0.35);
+    particles.spawnSparkles(
+      tmpCenter,
+      currentSubject.bounds.halfWidth * 0.72,
+      currentSubject.bounds.halfHeight * 0.58,
+      7
+    );
+    return currentSubject;
+  }
+
+  function setMudColor(hex) {
+    if (!hex) return;
+    mudSystem.setMudColor(hex);
+    particles.setSplashColor(hex);
+    if (currentSubject) {
+      tmpCenter.set(sceneCtx.subjectStage.position.x, currentSubject.bounds.centerY, 0.45);
+      particles.spawnBubbles(tmpCenter, 6);
     }
   }
 
@@ -272,8 +303,8 @@ export function createGameLoop({
     sceneCtx.render();
   }
 
-  function handleResize(dockHeight) {
-    sceneCtx.resize(dockHeight);
+  function handleResize(dockHeight, leftInset) {
+    sceneCtx.resize(dockHeight, leftInset);
     input.clearHistory();
     recomputeBrushSize();
     if (currentSubject) {
@@ -307,6 +338,8 @@ export function createGameLoop({
   return {
     start,
     selectSubject,
+    setActiveSubjectColor,
+    setMudColor,
     handleResize,
     handleAction,
     setPaused,

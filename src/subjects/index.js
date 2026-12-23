@@ -1,8 +1,23 @@
 import * as THREE from 'three';
 import { createDinosaur } from './dinosaur.js';
+import { createTRex } from './trex.js';
+import { createStegosaurus } from './stegosaurus.js';
+import { createTriceratops } from './triceratops.js';
 import { createMonsterTruck } from './monsterTruck.js';
 import { createGarbageTruck } from './garbageTruck.js';
 import { createDigger } from './digger.js';
+
+export function deriveAccentColor(hex, lightnessDelta = -0.14) {
+  const c = new THREE.Color(hex);
+  const hsl = { h: 0, s: 0, l: 0 };
+  c.getHSL(hsl);
+  c.setHSL(
+    hsl.h,
+    THREE.MathUtils.clamp(hsl.s + 0.04, 0, 1),
+    THREE.MathUtils.clamp(hsl.l + lightnessDelta, 0.08, 0.92)
+  );
+  return c;
+}
 
 export function makeGlossyMaterial(color, roughness = 0.3, metalness = 0.04) {
   return new THREE.MeshStandardMaterial({
@@ -77,7 +92,10 @@ export function disposeObjectTree(root) {
 }
 
 const SUBJECT_FACTORIES = [
-  { id: 'dinosaur', label: 'Dinosaur', create: createDinosaur },
+  { id: 'dinosaur', label: 'Brontosaurus', create: createDinosaur },
+  { id: 'trex', label: 'T-Rex', create: createTRex },
+  { id: 'stegosaurus', label: 'Stegosaurus', create: createStegosaurus },
+  { id: 'triceratops', label: 'Triceratops', create: createTriceratops },
   { id: 'monsterTruck', label: 'Monster Truck', create: createMonsterTruck },
   { id: 'garbageTruck', label: 'Garbage Truck', create: createGarbageTruck },
   { id: 'digger', label: 'Digger', create: createDigger },

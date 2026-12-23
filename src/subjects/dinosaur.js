@@ -2,18 +2,21 @@ import * as THREE from 'three';
 import { GAME_STATES } from '../config.js';
 import {
   createCuteEye,
+  deriveAccentColor,
   disposeObjectTree,
   enableShadows,
   makeGlossyMaterial,
 } from './index.js';
+
+const DEFAULT_COLOR = '#4ed18f';
 
 export function createDinosaur() {
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
 
-  const greenMat = makeGlossyMaterial(0x4ed18f, 0.32, 0.04);
-  const darkGreenMat = makeGlossyMaterial(0x3bb578, 0.36, 0.04);
+  const greenMat = makeGlossyMaterial(DEFAULT_COLOR, 0.32, 0.04);
+  const darkGreenMat = makeGlossyMaterial(deriveAccentColor(DEFAULT_COLOR, -0.14), 0.36, 0.04);
   const bellyMat = makeGlossyMaterial(0xfff1c9, 0.38, 0.02);
   const spotMat = makeGlossyMaterial(0xa77cf5, 0.34, 0.04);
   const cheekMat = makeGlossyMaterial(0xff9eb5, 0.35, 0.02);
@@ -282,11 +285,18 @@ export function createDinosaur() {
     }
   }
 
+  function setPrimaryColor(hex) {
+    greenMat.color.set(hex);
+    darkGreenMat.color.set(deriveAccentColor(hex, -0.14));
+  }
+
   return {
     id: 'dinosaur',
+    defaultColor: DEFAULT_COLOR,
     root,
     anchors,
     bounds: { halfWidth: 3.15, halfHeight: 2.48, halfDepth: 1.35, centerY: 2.12 },
+    setPrimaryColor,
     reset,
     update,
     dispose: () => disposeObjectTree(root),

@@ -299,40 +299,49 @@ export function createSceneContext(mountEl) {
   let width = 1;
   let height = 1;
   let dockHeight = 104;
+  let leftInset = 68;
   let activeBounds = { halfWidth: 2.8, halfHeight: 1.85, halfDepth: 1.4, centerY: 1.55 };
 
   function updateCameraFraming() {
     const aspect = width / Math.max(1, height);
     camera.aspect = aspect;
 
-    const playableHeight = Math.max(220, height - dockHeight - 24);
-    const playableRatio = playableHeight / Math.max(1, height);
+    const playableHeight = Math.max(220, height - dockHeight - 28);
+    const playableWidth = Math.max(240, width - leftInset * 1.45 - 24);
+    const playableHRatio = playableHeight / Math.max(1, height);
+    const playableWRatio = playableWidth / Math.max(1, width);
+
     const vFov = THREE.MathUtils.degToRad(camera.fov);
-    const effectiveVFov = 2 * Math.atan(Math.tan(vFov / 2) * playableRatio);
-    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+    const effectiveVFov = 2 * Math.atan(Math.tan(vFov / 2) * playableHRatio);
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect * playableWRatio);
 
     const distH = activeBounds.halfHeight / Math.tan(effectiveVFov / 2);
     const distW = activeBounds.halfWidth / Math.tan(hFov / 2);
     const distance =
       Math.max(distH, distW) * CONFIG.RENDER.FRAME_MARGIN + activeBounds.halfDepth;
 
-    // Shift lookAt target slightly downward so the toy centers in the area above the picker dock
+    // Shift lookAt target slightly down & left so the toy centers in the clear playfield
+    // above the bottom picker dock and clear of the left color rail
     const dockShiftFraction = (dockHeight * 0.44) / Math.max(1, height);
+    const leftShiftFraction = (leftInset * 0.34) / Math.max(1, width);
     const visibleWorldHeight = 2 * distance * Math.tan(vFov / 2);
+    const visibleWorldWidth = visibleWorldHeight * aspect;
     const targetY = activeBounds.centerY - dockShiftFraction * visibleWorldHeight;
+    const targetX = -leftShiftFraction * visibleWorldWidth;
 
     camera.position.set(
-      cameraDir.x * distance,
+      targetX + cameraDir.x * distance,
       targetY + cameraDir.y * distance,
       cameraDir.z * distance
     );
-    camera.lookAt(0, targetY, 0);
+    camera.lookAt(targetX, targetY, 0);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }
 
-  function resize(nextDockHeight = dockHeight) {
+  function resize(nextDockHeight = dockHeight, nextLeftInset = leftInset) {
     dockHeight = nextDockHeight;
+    leftInset = nextLeftInset;
     const rect = mountEl.getBoundingClientRect();
     width = Math.max(1, Math.round(rect.width || window.innerWidth));
     height = Math.max(1, Math.round(rect.height || window.innerHeight));
@@ -391,7 +400,20 @@ export function createSceneContext(mountEl) {
 
     const prevParent = subject.root.parent;
     const prevVisible = subject.root.visible;
-    subject.reset();
+    const prevPos = subject.root.position.clone();
+    const prevRot = subject.root.rotation.clone();
+
+    // Hide any currently attached mud clumps so thumbnails always show the clean painted toy
+    const hiddenMud = [];
+    subject.root.traverse((obj) => {
+      if (obj.userData && obj.userData.isMudClump && obj.visible) {
+        obj.visible = false;
+        hiddenMud.push(obj);
+      }
+    });
+
+    subject.root.position.set(0, 0, 0);
+    subject.root.rotation.set(0, 0, 0);
     subject.root.visible = true;
     thumbScene.add(subject.root);
 
@@ -427,7 +449,12 @@ export function createSceneContext(mountEl) {
     rt.dispose();
 
     thumbScene.remove(subject.root);
+    subject.root.position.copy(prevPos);
+    subject.root.rotation.copy(prevRot);
     subject.root.visible = prevVisible;
+    for (const clump of hiddenMud) {
+      clump.visible = true;
+    }
     if (prevParent) {
       prevParent.add(subject.root);
     }

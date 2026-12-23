@@ -341,6 +341,10 @@ export function createParticleSystem(scene) {
     }
   }
 
+  function setSplashColor(hex) {
+    mudDropMat.color.set(hex);
+  }
+
   function dispose() {
     scene.remove(group);
     for (const d of disposables) {
@@ -354,6 +358,7 @@ export function createParticleSystem(scene) {
     spawnCelebrationConfetti,
     spawnSparkles,
     spawnBubbleWave,
+    setSplashColor,
     clear,
     update,
     dispose,

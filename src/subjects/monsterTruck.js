@@ -43,10 +43,12 @@ function createMonsterWheel(tireMat, rimMat, hubMat) {
   return wheel;
 }
 
+const DEFAULT_COLOR = '#ff524f';
+
 export function createMonsterTruck() {
   const root = new THREE.Group();
 
-  const redMat = makeGlossyMaterial(0xff524f, 0.26, 0.06);
+  const redMat = makeGlossyMaterial(DEFAULT_COLOR, 0.26, 0.06);
   const stripeMat = makeGlossyMaterial(0xffd23f, 0.28, 0.06);
   const blueAccentMat = makeGlossyMaterial(0x3ab6ff, 0.3, 0.05);
   const tireMat = makeMatteMaterial(0x313842, 0.78, 0.03);
@@ -276,11 +278,17 @@ export function createMonsterTruck() {
     springGroup.scale.y = 1 + idleBob * 0.45;
   }
 
+  function setPrimaryColor(hex) {
+    redMat.color.set(hex);
+  }
+
   return {
     id: 'monsterTruck',
+    defaultColor: DEFAULT_COLOR,
     root,
     anchors,
     bounds: { halfWidth: 2.8, halfHeight: 2.18, halfDepth: 1.65, centerY: 1.78 },
+    setPrimaryColor,
     reset,
     update,
     dispose: () => disposeObjectTree(root),
