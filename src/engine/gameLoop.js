@@ -18,6 +18,7 @@ export function createGameLoop({
   input,
   audio,
   onSubjectChange,
+  onFoamStateChange,
 }) {
   let rafId = null;
   let lastFrameMs = 0;
@@ -28,12 +29,16 @@ export function createGameLoop({
   let state = GAME_STATES.ENTERING;
   let stateTime = 0;
   let roundCounter = 0;
-  let brushRadiusPx = 64;
+  let brushRadiusPx = 46;
+  let activeTool = CONFIG.SCRUB.DEFAULT_WASH_TOOL;
 
-  // Auto-finish staggered cascade state (driven by stateTime, zero setTimeout!)
+  // Auto-finish staggered cascade & interactive effect timers (zero setTimeout!)
   let cascadeTotal = 0;
   let cascadePopped = 0;
   let celebrationSparkleTimer = 0;
+  let rainSweepAccum = 0;
+  let pokeBounceTimer = 0;
+  let lastFoamInvited = false;
 
   const subjectColors = new Map();
   for (const s of registry.getAll()) {
@@ -54,6 +59,14 @@ export function createGameLoop({
     sponge.setBrushSize(brushRadiusPx);
   }
 
+  function syncFoamInvite() {
+    const invited = state === GAME_STATES.DIRTY && mudSystem.getFoamyCount() >= 6;
+    if (invited !== lastFoamInvited) {
+      lastFoamInvited = invited;
+      if (onFoamStateChange) onFoamStateChange(invited);
+    }
+  }
+
   function enterState(nextState) {
     state = nextState;
     stateTime = 0;
@@ -69,13 +82,9 @@ export function createGameLoop({
       particles.spawnSparkles(tmpCenter, b.halfWidth * 0.85, b.halfHeight * 0.72, 10);
       audio.playCelebration(currentSubject.id);
     }
+    syncFoamInvite();
   }
 
-  /**
-   * Synchronously switches to a subject from ANY state (toddler button-mash safe!).
-   * Re-selecting the same toy while already DIRTY/ENTERING preserves scrubbing progress;
-   * re-selecting during FINISHING/CELEBRATING/EXITING starts a fresh muddy round.
-   */
   function selectSubject(subjectId, { forceFresh = false } = {}) {
     const nextSubject = registry.getById(subjectId);
     if (
@@ -88,34 +97,36 @@ export function createGameLoop({
     }
 
     roundCounter += 1;
+    pokeBounceTimer = 0;
+    rainSweepAccum = 0;
 
-    // 1. Stop scheduled sounds & transient particles from the interrupted round
     audio.cancelRoundSounds();
     particles.clear();
     input.clearHistory();
 
-    // 2. Detach previous subject cleanly
     if (currentSubject && currentSubject.root.parent === sceneCtx.subjectStage) {
       sceneCtx.subjectStage.remove(currentSubject.root);
     }
 
-    // 3. Reset & attach selected subject
     currentSubject = nextSubject;
     currentSubject.reset();
     sceneCtx.subjectStage.add(currentSubject.root);
     sceneCtx.subjectStage.position.set(CONFIG.RENDER.ENTER_OFFSET_X, 0, 0);
 
-    // 4. Frame camera to the subject's full animated bounds & spawn fresh mud
     sceneCtx.frameSubject(currentSubject.bounds);
     mudSystem.spawnForSubject(currentSubject, roundCounter);
 
-    // 5. Enter the scene with arrival sound
     enterState(GAME_STATES.ENTERING);
     audio.playArrival(currentSubject.id);
 
     if (onSubjectChange) {
       onSubjectChange(currentSubject.id, subjectColors.get(currentSubject.id));
     }
+  }
+
+  function setWashTool(tool) {
+    activeTool = tool === 'hose' || tool === 'brush' ? tool : 'sponge';
+    sponge.setTool(activeTool);
   }
 
   function setActiveSubjectColor(hex) {
@@ -144,32 +155,54 @@ export function createGameLoop({
     }
   }
 
-  /**
-   * Phase B / C clean extension point for future interactive actions.
-   */
+  function triggerRaincloud() {
+    if (!currentSubject) return;
+    rainSweepAccum = 0;
+    particles.triggerRaincloud();
+    audio.playRainShower();
+  }
+
+  function triggerBubbleParty() {
+    if (!currentSubject) return;
+    tmpCenter.set(sceneCtx.subjectStage.position.x, currentSubject.bounds.centerY, 0.3);
+    particles.spawnBubbleWave(tmpCenter, 26);
+    audio.playBubbleParty();
+  }
+
+  function pokeSubject(cssPos) {
+    if (!currentSubject || state === GAME_STATES.EXITING) return;
+    if (cssPos) {
+      const hits = input.raycastAt(cssPos.x, cssPos.y, sceneCtx.camera, [currentSubject.root]);
+      if (hits.length === 0) return;
+    }
+    pokeBounceTimer = CONFIG.TIMINGS.POKE_BOUNCE_S;
+    audio.playSignature(currentSubject.id);
+    tmpCenter.set(sceneCtx.subjectStage.position.x, currentSubject.bounds.centerY, 0.4);
+    particles.spawnSparkles(tmpCenter, 1.5, 1.0, 6);
+    particles.spawnBubbles(tmpCenter, 5);
+  }
+
   function handleAction(action, payload) {
     if (!currentSubject) return;
     switch (action) {
-      case 'honk': {
-        audio.playSignature(currentSubject.id);
-        tmpCenter.set(sceneCtx.subjectStage.position.x, currentSubject.bounds.centerY, 0.4);
-        particles.spawnSparkles(tmpCenter, 1.5, 1.0, 5);
+      case 'honk':
+        pokeSubject();
         break;
-      }
-      case 'bubbles': {
-        tmpCenter.set(sceneCtx.subjectStage.position.x, currentSubject.bounds.centerY, 0.3);
-        particles.spawnBubbleWave(tmpCenter, 20);
-        audio.playPop(2);
+      case 'bubbles':
+        triggerBubbleParty();
         break;
-      }
-      case 'setInputMode': {
+      case 'rain':
+        triggerRaincloud();
+        break;
+      case 'setTool':
+        setWashTool(payload);
+        break;
+      case 'setInputMode':
         input.setMode(payload);
         break;
-      }
-      case 'setWashMode': {
+      case 'setWashMode':
         mudSystem.setWashMode(payload);
         break;
-      }
       default:
         break;
     }
@@ -192,20 +225,16 @@ export function createGameLoop({
       }
     } else if (state === GAME_STATES.FINISHING) {
       const progress = Math.min(1, stateTime / CONFIG.TIMINGS.FINISHING_S);
-      const targetPopped = Math.min(
-        cascadeTotal,
-        Math.ceil(progress * cascadeTotal)
-      );
+      const targetPopped = Math.min(cascadeTotal, Math.ceil(progress * cascadeTotal));
       while (cascadePopped < targetPopped) {
         const hit = mudSystem.popNextRemaining();
         if (!hit) break;
-        particles.spawnBubbles(hit.worldPos, 3);
-        particles.spawnSplash(hit.worldPos, 3, false);
+        particles.spawnBubbles(hit.worldPos, 2);
+        particles.spawnSplash(hit.worldPos, 2, hit.wasFoam);
         audio.playCascadePop(cascadePopped, cascadeTotal);
         cascadePopped += 1;
       }
       if (progress >= 1 || mudSystem.getRemainingCount() === 0) {
-        // Flush any straggler cleanly
         while (mudSystem.getRemainingCount() > 0) {
           const hit = mudSystem.popNextRemaining();
           if (!hit) break;
@@ -253,8 +282,19 @@ export function createGameLoop({
     currentSubject.update(dt, state, stateTime);
     sceneCtx.updateBackdrop(dt, elapsedTotal);
 
+    // Playful tap-to-roar / honk hop on subjectStage
+    let pokeLift = 0;
+    if (pokeBounceTimer > 0) {
+      pokeBounceTimer = Math.max(0, pokeBounceTimer - dt);
+      const t = 1 - pokeBounceTimer / CONFIG.TIMINGS.POKE_BOUNCE_S;
+      pokeLift = Math.sin(t * Math.PI) * 0.38;
+      sceneCtx.subjectStage.position.y = pokeLift;
+    } else {
+      sceneCtx.subjectStage.position.y = 0;
+    }
+
     // Keep contact shadow subtle & grounded under jumping/bouncing toys
-    const liftY = Math.max(0, currentSubject.root.position.y);
+    const liftY = Math.max(0, currentSubject.root.position.y + pokeLift);
     const shadowScale = Math.max(0.68, 1 - liftY * 0.28);
     sceneCtx.contactShadow.scale.set(shadowScale, shadowScale, 1);
     sceneCtx.contactShadow.material.opacity = Math.max(0.32, 0.72 - liftY * 0.32);
@@ -262,7 +302,7 @@ export function createGameLoop({
     // 2. Update world matrices before projecting active mud blobs
     sceneCtx.scene.updateMatrixWorld(true);
 
-    // 3. Process queued pointer segments (allow early scrubbing once toy is mostly in view!)
+    // 3. Process queued pointer segments & sweeping raincloud rinse
     const segments = input.consumeSegments();
     const canScrubNow =
       state === GAME_STATES.DIRTY ||
@@ -276,16 +316,40 @@ export function createGameLoop({
         sceneCtx.camera,
         width,
         height,
-        brushRadiusPx
+        brushRadiusPx,
+        activeTool
       );
 
       if (hits.length > 0) {
         sponge.triggerScrubPulse();
-        audio.playPop(hits.length);
+
+        let foamHits = 0;
+        let rinseHits = 0;
         for (const hit of hits) {
-          particles.spawnBubbles(hit.worldPos, hits.length > 3 ? 2 : 4);
-          particles.spawnSplash(hit.worldPos, hits.length > 3 ? 2 : 4, false);
+          if (hit.action === 'foam') {
+            foamHits += 1;
+            particles.spawnBubbles(hit.worldPos, hits.length > 3 ? 2 : 3);
+          } else if (hit.action === 'rinse') {
+            rinseHits += 1;
+            particles.spawnSplash(hit.worldPos, hits.length > 3 ? 2 : 4, true);
+            particles.spawnBubbles(hit.worldPos, 1);
+          } else {
+            particles.spawnBubbles(hit.worldPos, activeTool === 'brush' ? 4 : 3);
+            particles.spawnSplash(hit.worldPos, hits.length > 3 ? 1 : 3, false);
+          }
         }
+
+        if (activeTool === 'hose' || rinseHits > 0) {
+          audio.playWaterSpray();
+        } else if (activeTool === 'brush') {
+          audio.playBrushWhirl();
+        } else if (foamHits === hits.length) {
+          audio.playFoamLather();
+        } else {
+          audio.playPop(hits.length);
+        }
+
+        syncFoamInvite();
 
         if (mudSystem.shouldAutoFinish()) {
           enterState(GAME_STATES.FINISHING);
@@ -293,18 +357,38 @@ export function createGameLoop({
       }
     }
 
-    // 4. Update flying mud chunks, particles & 3D foreground sponge
+    // Sweeping 3D Raincloud washes foam & mud underneath it
+    const rainState = particles.getRaincloudState();
+    if (canScrubNow && rainState.active) {
+      rainSweepAccum += dt;
+      if (rainSweepAccum >= 0.055) {
+        rainSweepAccum = 0;
+        const rainHits = mudSystem.processRainBand(rainState.worldX, 0.85, 5);
+        for (const hit of rainHits) {
+          particles.spawnSplash(hit.worldPos, 3, true);
+          particles.spawnBubbles(hit.worldPos, 1);
+        }
+        if (rainHits.length > 0) {
+          syncFoamInvite();
+          if (mudSystem.shouldAutoFinish()) {
+            enterState(GAME_STATES.FINISHING);
+          }
+        }
+      }
+    }
+
+    // 4. Update flying mud chunks, particles & 3D foreground wash tool
     mudSystem.update(dt);
     particles.update(dt);
     const { height: vpHeight } = sceneCtx.getDimensions();
     sponge.update(dt, input.getPointerState(), vpHeight);
 
-    // 5. Render main 3D scene + foreground 3D sponge
+    // 5. Render main 3D scene + foreground 3D tool
     sceneCtx.render();
   }
 
-  function handleResize(dockHeight, leftInset) {
-    sceneCtx.resize(dockHeight, leftInset);
+  function handleResize(dockHeight, leftInset, rightInset) {
+    sceneCtx.resize(dockHeight, leftInset, rightInset);
     input.clearHistory();
     recomputeBrushSize();
     if (currentSubject) {
@@ -338,8 +422,12 @@ export function createGameLoop({
   return {
     start,
     selectSubject,
+    setWashTool,
     setActiveSubjectColor,
     setMudColor,
+    triggerRaincloud,
+    triggerBubbleParty,
+    pokeSubject,
     handleResize,
     handleAction,
     setPaused,

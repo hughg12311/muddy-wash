@@ -26,6 +26,7 @@ export function createAudioSynth() {
   let muted = readStoredMute();
   let activePopVoices = 0;
   let lastPopTimeMs = 0;
+  let lastSprayTimeMs = 0;
   let popCombo = 0;
 
   const listeners = new Set();
@@ -281,6 +282,115 @@ export function createAudioSynth() {
         trackVoice: true,
       });
     }
+  }
+
+  function playFoamLather() {
+    if (!isPlayable()) return;
+    const nowMs = performance.now();
+    if (nowMs - lastPopTimeMs < 46) return;
+    lastPopTimeMs = nowMs;
+
+    playTone({
+      type: 'sine',
+      freqStart: 420 + Math.random() * 140,
+      freqEnd: 780 + Math.random() * 180,
+      duration: 0.065,
+      peakGain: 0.14,
+      attack: 0.005,
+      trackVoice: true,
+    });
+    playFilteredNoise({
+      filterType: 'highpass',
+      freq: 1900,
+      q: 1.2,
+      duration: 0.045,
+      peakGain: 0.045,
+    });
+  }
+
+  function playWaterSpray() {
+    if (!isPlayable()) return;
+    const nowMs = performance.now();
+    if (nowMs - lastSprayTimeMs < 75) return;
+    lastSprayTimeMs = nowMs;
+
+    playFilteredNoise({
+      filterType: 'bandpass',
+      freq: 1450 + Math.random() * 350,
+      q: 0.9,
+      duration: 0.11,
+      peakGain: 0.11,
+    });
+    playTone({
+      type: 'sine',
+      freqStart: 560,
+      freqEnd: 920,
+      duration: 0.06,
+      peakGain: 0.09,
+      attack: 0.005,
+      trackVoice: true,
+    });
+  }
+
+  function playBrushWhirl() {
+    if (!isPlayable()) return;
+    const nowMs = performance.now();
+    if (nowMs - lastPopTimeMs < 42) return;
+    lastPopTimeMs = nowMs;
+
+    const base = 320 + (popCombo % 6) * 55;
+    popCombo = (popCombo + 1) % 12;
+    playTone({
+      type: 'triangle',
+      freqStart: base,
+      freqEnd: base * 1.9,
+      duration: 0.075,
+      peakGain: 0.16,
+      attack: 0.005,
+      trackVoice: true,
+    });
+  }
+
+  function playRainShower() {
+    if (!isPlayable()) return;
+    // Soft shimmering rain shower + playful descending water chimes
+    for (let i = 0; i < 6; i++) {
+      playFilteredNoise({
+        filterType: 'bandpass',
+        freq: 1500 + (i % 3) * 320,
+        q: 0.85,
+        startOffset: i * 0.3,
+        duration: 0.34,
+        peakGain: 0.085,
+      });
+    }
+    [1046.5, 880, 783.99, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+      playTone({
+        type: 'sine',
+        freqStart: freq,
+        freqEnd: freq * 0.98,
+        startOffset: 0.12 + idx * 0.24,
+        duration: 0.28,
+        peakGain: 0.09,
+        attack: 0.01,
+      });
+    });
+  }
+
+  function playBubbleParty() {
+    if (!isPlayable()) return;
+    [330, 392, 493.88, 587.33, 659.25, 783.99].forEach((freq, idx) => {
+      playTone({
+        type: 'sine',
+        freqStart: freq,
+        freqEnd: freq * 2.1,
+        startOffset: idx * 0.048,
+        duration: 0.085,
+        peakGain: 0.14,
+        attack: 0.005,
+        trackVoice: true,
+      });
+    });
   }
 
   function playCascadePop(stepIndex, totalSteps) {
@@ -551,6 +661,11 @@ export function createAudioSynth() {
     toggleMute,
     cancelRoundSounds,
     playPop,
+    playFoamLather,
+    playWaterSpray,
+    playBrushWhirl,
+    playRainShower,
+    playBubbleParty,
     playCascadePop,
     playPickerTap,
     playArrival,

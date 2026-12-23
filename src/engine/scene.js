@@ -300,6 +300,7 @@ export function createSceneContext(mountEl) {
   let height = 1;
   let dockHeight = 104;
   let leftInset = 68;
+  let rightInset = 68;
   let activeBounds = { halfWidth: 2.8, halfHeight: 1.85, halfDepth: 1.4, centerY: 1.55 };
 
   function updateCameraFraming() {
@@ -307,7 +308,7 @@ export function createSceneContext(mountEl) {
     camera.aspect = aspect;
 
     const playableHeight = Math.max(220, height - dockHeight - 28);
-    const playableWidth = Math.max(240, width - leftInset * 1.45 - 24);
+    const playableWidth = Math.max(220, width - leftInset - rightInset - 24);
     const playableHRatio = playableHeight / Math.max(1, height);
     const playableWRatio = playableWidth / Math.max(1, width);
 
@@ -320,14 +321,13 @@ export function createSceneContext(mountEl) {
     const distance =
       Math.max(distH, distW) * CONFIG.RENDER.FRAME_MARGIN + activeBounds.halfDepth;
 
-    // Shift lookAt target slightly down & left so the toy centers in the clear playfield
-    // above the bottom picker dock and clear of the left color rail
+    // Shift lookAt target slightly down & horizontally balanced between left & right rails
     const dockShiftFraction = (dockHeight * 0.44) / Math.max(1, height);
-    const leftShiftFraction = (leftInset * 0.34) / Math.max(1, width);
+    const horizBalance = ((leftInset - rightInset) * 0.35) / Math.max(1, width);
     const visibleWorldHeight = 2 * distance * Math.tan(vFov / 2);
     const visibleWorldWidth = visibleWorldHeight * aspect;
     const targetY = activeBounds.centerY - dockShiftFraction * visibleWorldHeight;
-    const targetX = -leftShiftFraction * visibleWorldWidth;
+    const targetX = -horizBalance * visibleWorldWidth;
 
     camera.position.set(
       targetX + cameraDir.x * distance,
@@ -339,9 +339,14 @@ export function createSceneContext(mountEl) {
     camera.updateMatrixWorld();
   }
 
-  function resize(nextDockHeight = dockHeight, nextLeftInset = leftInset) {
+  function resize(
+    nextDockHeight = dockHeight,
+    nextLeftInset = leftInset,
+    nextRightInset = rightInset
+  ) {
     dockHeight = nextDockHeight;
     leftInset = nextLeftInset;
+    rightInset = nextRightInset;
     const rect = mountEl.getBoundingClientRect();
     width = Math.max(1, Math.round(rect.width || window.innerWidth));
     height = Math.max(1, Math.round(rect.height || window.innerHeight));
