@@ -457,6 +457,22 @@ export function createAudioSynth() {
       return;
     }
 
+    if (subjectId === 'tractor') {
+      // Rhythmic chugga-chugga-chugga farm tractor purr!
+      [0, 0.14, 0.28, 0.42].forEach((offset) => {
+        playTone({
+          type: 'sawtooth',
+          freqStart: 62,
+          freqEnd: 78,
+          startOffset: offset,
+          duration: 0.1,
+          peakGain: 0.13,
+          attack: 0.008,
+        });
+      });
+      return;
+    }
+
     // Playful toy engine purr for wheeled/tracked vehicles
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -588,6 +604,27 @@ export function createAudioSynth() {
         startOffset: 0.32,
         duration: 0.22,
         peakGain: 0.09,
+      });
+      return;
+    }
+
+    if (subjectId === 'tractor') {
+      // Cheerful classic farm-tractor double-toot horn!
+      playTone({
+        type: 'triangle',
+        freqStart: 392,
+        freqEnd: 400,
+        startOffset: 0,
+        duration: 0.15,
+        peakGain: 0.2,
+      });
+      playTone({
+        type: 'triangle',
+        freqStart: 493.88,
+        freqEnd: 493.88,
+        startOffset: 0.18,
+        duration: 0.24,
+        peakGain: 0.21,
       });
       return;
     }

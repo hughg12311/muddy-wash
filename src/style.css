@@ -418,9 +418,9 @@ body {
 .picker-btn {
   position: relative;
   flex: 0 0 auto;
-  width: clamp(64px, 11.4vw, 94px);
-  height: clamp(64px, 11vh, 92px);
-  max-height: 94px;
+  width: clamp(60px, 10.2vw, 88px);
+  height: clamp(60px, 10.4vh, 88px);
+  max-height: 90px;
   border-radius: 20px;
   border: 3.5px solid rgba(255, 255, 255, 0.94);
   background: linear-gradient(180deg, #ffffff 0%, #eaf6ff 100%);
